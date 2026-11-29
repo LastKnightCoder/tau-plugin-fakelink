@@ -1,10 +1,11 @@
 import type { Heading } from "./headings";
 export type TargetKind = "article" | "document";
 export type SourceKind = TargetKind | "card";
-export type Source = { kind: SourceKind; id: string };
+export type Source = { kind: SourceKind; id: string; contentRef?: string | null };
 export type Target = {
   kind: TargetKind;
   id: string;
+  contentRef?: string | null;
   title: string;
   heading?: Heading;
   tags: string[];
@@ -18,6 +19,9 @@ interface Branch {
 }
 const branch = (): Branch => ({ next: new Map(), targets: new Set() });
 const identity = (ref: Source) => ref.kind + ":" + ref.id;
+export const sameContent = (source: Source, target: Source) =>
+  identity(source) === identity(target) ||
+  (!!source.contentRef && source.contentRef === target.contentRef);
 
 export class TitleIndex {
   private root = branch();
@@ -32,6 +36,7 @@ export class TitleIndex {
         const next = targets[i];
         return (
           row.title === next.title &&
+          row.contentRef === next.contentRef &&
           row.createdAt === next.createdAt &&
           row.heading?.text === next.heading?.text &&
           row.heading?.level === next.heading?.level &&
@@ -83,7 +88,7 @@ export class TitleIndex {
       node = child;
     }
     return [...node.targets.values()].filter(
-      target => allowed.has(target.kind) && identity(target) !== identity(source)
+      target => allowed.has(target.kind) && !sameContent(source, target)
     );
   }
 
@@ -95,7 +100,6 @@ export class TitleIndex {
     wordBoundaries: boolean
   ) {
     const ranges: { start: number; end: number; appearance: Appearance; key: string }[] = [];
-    const self = identity(source);
     const isWord = (char: string | undefined) => !!char && /[a-zA-Z0-9_]/.test(char);
     for (let start = 0; start < text.length;) {
       let node = this.root;
@@ -112,7 +116,7 @@ export class TitleIndex {
         )
           continue;
         for (const target of node.targets) {
-          if (identity(target) !== self && allowed.has(target.kind)) {
+          if (!sameContent(source, target) && allowed.has(target.kind)) {
             longest = end + 1;
             break;
           }

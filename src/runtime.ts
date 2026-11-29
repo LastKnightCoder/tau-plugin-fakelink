@@ -29,7 +29,14 @@ const reader = (
 
 function toTarget(kind: TargetKind, row: PluginArticle | PluginDocument | null): Target | null {
   if (!row || ("kind" in row && !row.contentRef)) return null;
-  return { kind, id: row.id, title: row.title.trim(), tags: row.tags, createdAt: row.createdAt };
+  return {
+    kind,
+    id: row.id,
+    contentRef: row.contentRef,
+    title: row.title.trim(),
+    tags: row.tags,
+    createdAt: row.createdAt,
+  };
 }
 
 const targetKey = (target: Target) =>
@@ -163,6 +170,11 @@ export class FakeLink {
     return allowed;
   }
 
+  private async resolveSource(source: Source): Promise<Source> {
+    const row = await bodyReader(this.context, source.kind).get(source.id);
+    return { ...source, contentRef: row?.contentRef };
+  }
+
   async bodyHits(source: Source, phrase: string, around: string): Promise<BodyHit[]> {
     if (
       !this.preferences.matchBody ||
@@ -172,7 +184,7 @@ export class FakeLink {
       return [];
     return this.body.index.hits(
       phrase,
-      source,
+      await this.resolveSource(source),
       this.preferences.wordBoundaries,
       await this.readableBodyKinds(),
       around
@@ -193,7 +205,7 @@ export class FakeLink {
 
   async candidates(title: string, source: Source) {
     const allowed = await this.readableKinds();
-    return this.index.candidates(title, source, allowed);
+    return this.index.candidates(title, await this.resolveSource(source), allowed);
   }
 
   private async options({ key, source }: PluginTextDecorationActivation) {
@@ -302,6 +314,7 @@ export class FakeLink {
             sources: next.sources,
             getDecorations: async ({ source, text }, signal) => {
               const allowed = await this.readableKinds();
+              source = await this.resolveSource(source);
               if (signal.aborted) return [];
               const candidates = this.index
                 .match(

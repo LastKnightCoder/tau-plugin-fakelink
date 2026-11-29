@@ -43,6 +43,7 @@ export class BodyLibrary {
     const snapshot = await this.context.content.read(row.contentRef, { format: "nodes" });
     return snapshot
       ? {
+          contentRef: row.contentRef,
           title: row.title,
           tags: row.tags,
           createdAt: row.createdAt,

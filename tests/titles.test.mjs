@@ -2,6 +2,49 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { TitleIndex } from "../src/titles.ts";
 
+// 卡片与引用它的项目文档有不同的对象身份，但共享一份正文。
+test("共享正文的标题和小标题不引用自身，独立同名内容仍可匹配", () => {
+  const index = new TitleIndex();
+  const allowed = new Set(["article", "document"]);
+  const source = { kind: "card", id: "card", contentRef: "shared-body" };
+  const owner = {
+    kind: "document",
+    id: "doc",
+    contentRef: source.contentRef,
+    title: "缓存机制",
+    tags: [],
+    createdAt: 1,
+  };
+  const targets = [
+    owner,
+    {
+      ...owner,
+      heading: { text: "失效策略", level: 2, path: "0", block: 0 },
+    },
+  ];
+  index.update(owner, targets);
+  assert.deepEqual(index.match("缓存机制，失效策略", source, allowed, "reference", true), []);
+  assert.deepEqual(index.candidates("缓存机制", source, allowed), []);
+  assert.deepEqual(index.candidates("失效策略", source, allowed), []);
+
+  const independent = { ...owner, kind: "article", id: "other", contentRef: "independent-body" };
+  index.update(independent, [independent]);
+  assert.deepEqual(index.candidates("缓存机制", source, allowed), [independent]);
+  assert.deepEqual(
+    index.match("缓存机制", source, allowed, "reference", true).map(hit => hit.key),
+    ["缓存机制"]
+  );
+  // 只更换正文也必须刷新索引，不能沿用旧的共享身份。
+  assert.equal(
+    index.update(
+      owner,
+      targets.map(target => ({ ...target, contentRef: "new-body" }))
+    ),
+    true
+  );
+  assert.equal(index.candidates("失效策略", source, allowed)[0]?.id, owner.id);
+});
+
 test("同名目标排除自身，较长标题退役后能匹配剩下的短标题", () => {
   const index = new TitleIndex(),
     source = { kind: "article", id: "1" },
@@ -63,7 +106,8 @@ test("同一篇的内容标题和不同小节可以同名，更新后只保留�
     [undefined, 2, 6]
   );
   assert.equal(
-    index.match("不收录", { kind: "card", id: "c" }, new Set(["article"]), "reference", false).length,
+    index.match("不收录", { kind: "card", id: "c" }, new Set(["article"]), "reference", false)
+      .length,
     0
   );
   index.update(owner, [{ ...owner, heading: headings[1] }]);

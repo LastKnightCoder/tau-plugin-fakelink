@@ -1,10 +1,12 @@
 import type { Source, SourceKind } from "./titles";
+import { sameContent } from "./titles.ts";
 
 export interface Passage {
   block: number;
   text: string;
 }
 export interface IndexedBody {
+  contentRef?: string | null;
   tags?: readonly string[];
   title: string;
   createdAt: number;
@@ -103,6 +105,7 @@ export function surroundingText(text: string, offset: number, phrase: string) {
 }
 
 interface Line {
+  contentRef?: string | null;
   tagWords: ReadonlySet<string>;
   start: number;
   kind: SourceKind;
@@ -166,6 +169,7 @@ export class BodyIndex {
           tagWords,
           start: run.index!,
           ...ref,
+          contentRef: body.contentRef,
           title: body.title,
           createdAt: body.createdAt,
           passage,
@@ -234,12 +238,7 @@ export class BodyIndex {
     for (const line of sample(this.anchors(phrase))) {
       const { kind, id, title, createdAt, passage } = line;
       const key = kind + ":" + id;
-      if (
-        !allowed.has(kind) ||
-        (source.kind === kind && source.id === id) ||
-        !line.text.includes(phrase)
-      )
-        continue;
+      if (!allowed.has(kind) || sameContent(source, line) || !line.text.includes(phrase)) continue;
       let offset = -1;
       for (let occurrence = 0; occurrence < 8; occurrence++) {
         offset = line.text.indexOf(phrase, offset + 1);
@@ -304,8 +303,7 @@ export class BodyIndex {
         let bestStart = at,
           bestEnd = at;
         for (const line of sample(bucket)) {
-          if (!allowed.has(line.kind) || (source.kind === line.kind && source.id === line.id))
-            continue;
+          if (!allowed.has(line.kind) || sameContent(source, line)) continue;
           let pos = -1;
           // 重复模板或超长正文中的同一锚点只取前几处校验，限制一次渲染的开销。
           for (let count = 0; count < 8; count++) {

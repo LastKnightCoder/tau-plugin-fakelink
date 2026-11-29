@@ -5,6 +5,32 @@ import { BodyIndex, passagesOf } from "../src/body-index.ts";
 const ref = id => ({ kind: "card", id });
 const allowed = new Set(["card"]);
 
+// 引用入口不应靠同一份正文中的上下文为自己提供匹配证据。
+test("正文短语排除共享正文的跨类型入口，保留独立正文", () => {
+  const index = new BodyIndex();
+  const source = { kind: "card", id: "source", contentRef: "shared-body" };
+  const permitted = new Set(["article", "document"]);
+  const body = contentRef => ({
+    contentRef,
+    title: "缓存",
+    createdAt: 1,
+    passages: [{ block: 0, text: "缓存检查，主动回忆" }],
+  });
+  for (const kind of permitted) index.update({ kind, id: kind }, body(source.contentRef));
+  assert.deepEqual(index.match("主动回忆", source, true, permitted), []);
+  assert.deepEqual(index.hits("主动回忆", source, true, permitted, "缓存检查"), []);
+
+  index.update({ kind: "article", id: "other" }, body("independent-body"));
+  assert.deepEqual(
+    index.match("主动回忆", source, true, permitted).map(hit => hit.phrase),
+    ["主动回忆"]
+  );
+  assert.deepEqual(
+    index.hits("主动回忆", source, true, permitted, "缓存检查").map(hit => hit.id),
+    ["other"]
+  );
+});
+
 test("无标题卡片共享完整短语时给出原句、真实块位置，编辑删除后清理，自己不参与", () => {
   const idx = new BodyIndex(),
     source = { kind: "card", id: "new" };
