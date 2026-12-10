@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { build } from "esbuild";
 import AdmZip from "adm-zip";
 import {
@@ -14,6 +15,8 @@ import {
 import path from "node:path";
 import { randomUUID, createHash } from "node:crypto";
 import { isBuiltin } from "node:module";
+
+const dependencyResolver = createRequire(import.meta.url);
 
 const manifest = JSON.parse(await readFile("manifest.json", "utf8"));
 const portable = manifest.targets !== undefined;
@@ -166,6 +169,10 @@ try {
             name: "browser-dependencies",
             setup(builder) {
               builder.onResolve({ filter: /.*/ }, args => {
+                if (args.path.startsWith("@tau/plugins/") && !shared.includes(args.path))
+                  return {
+                    path: dependencyResolver.resolve(args.path, { paths: [args.resolveDir] }),
+                  };
                 if (isBuiltin(args.path))
                   return { errors: [{ text: `浏览器入口不能依赖 Node 内置模块：${args.path}` }] };
               });

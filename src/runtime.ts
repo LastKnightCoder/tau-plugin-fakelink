@@ -15,7 +15,7 @@ import type {
   PluginDecorationPreviewTarget,
 } from "@tau/plugins";
 import { TitleIndex, type Source, type SourceKind, type Target, type TargetKind } from "./titles";
-import { type Preferences } from "./preferences";
+import { readPreferences, type Preferences } from "./preferences";
 
 type Translate = PluginContext["i18n"]["t"];
 const kindKeys = { article: "kind.article", document: "kind.document", card: "kind.card" } as const;
@@ -262,7 +262,11 @@ export class FakeLink {
 
   configure(requested?: Preferences, persist = true, force = false) {
     return this.enqueue(async () => {
-      const next = requested ?? this.preferences;
+      const next =
+        requested ??
+        (!persist && !force
+          ? readPreferences(await this.context.storage.get("preferences"))
+          : this.preferences);
       const api = this.context.textDecorations;
       if (!api) throw new Error("当前 Tau 未提供文字装饰能力，请使用支持 FakeLink 的桌面版本。");
       const needsIndex =

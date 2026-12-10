@@ -1,3 +1,4 @@
+import { observePluginStorage } from "@tau/plugins/storage-observer";
 import { definePlugin } from "@tau/plugins";
 import { messages } from "./i18n";
 import { FakeLink } from "./runtime";
@@ -16,6 +17,9 @@ export default definePlugin({
         throw new Error("此版本的 Tau 尚未提供 FakeLink 需要的文字装饰能力。");
       const preferences = readPreferences(await context.storage.get("preferences"));
       const runtime = new FakeLink(context, preferences);
+      context.register(
+        observePluginStorage(context, ["preferences"], () => runtime.configure(undefined, false))
+      );
       const settings = context.settings.register({
         id: "preferences",
         title: messages.ref("settings.title"),

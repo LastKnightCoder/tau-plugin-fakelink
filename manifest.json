@@ -16,6 +16,10 @@
   },
   "locales": ["zh-CN", "zh-TW", "en-US"],
   "permissions": ["articles:read", "documents:read", "cards:read"],
-  "version": "0.1.4",
-  "targets": { "desktop": { "minAppVersion": "0.68.0" } }
+  "version": "0.1.5",
+  "targets": {
+    "desktop": {
+      "minAppVersion": "0.68.0"
+    }
+  }
 }
